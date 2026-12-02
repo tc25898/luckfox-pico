@@ -38,8 +38,10 @@ fi
 
 mkdir -p $(dirname $dst)
 
-echo mkfs.ext4 -d $src -r 1 -N 0 -m 5 -L \"\" -O ^64bit,^huge_file $dst \"$dst_size\"
-mkfs.ext4 -d $src -r 1 -N 0 -m 5 -L "" -O ^64bit,^huge_file $dst "$dst_size"
+# 4 KiB blocks for every partition: mke2fs would pick 1 KiB below 512 MiB,
+# leaving partitions with mixed block sizes.
+echo mkfs.ext4 -b 4096 -d $src -r 1 -N 0 -m 5 -L \"\" -O ^64bit,^huge_file $dst \"$dst_size\"
+mkfs.ext4 -b 4096 -d $src -r 1 -N 0 -m 5 -L "" -O ^64bit,^huge_file $dst "$dst_size"
 if [ $? != 0 ]; then
 	echo "*** Maybe you need to increase the filesystem size "
 	exit 1
