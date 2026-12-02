@@ -957,9 +957,10 @@ int wpa_wifi_enable(int enable)
 			}
 
 			usleep(500000);
-#ifdef LF_NETWORK_PORTAL
-			exec_command_system("dhcpcd -n wlan0");
-#else
+			// Portal images leave DHCP to the S41dhcpcd manager, which leases wlan0
+			// whenever it gains carrier. "dhcpcd -n" before S41 has started would
+			// launch a second daemon whose hooks race the manager's.
+#ifndef LF_NETWORK_PORTAL
 			exec_command_system("udhcpc -i wlan0 -T 1 -A 0 -b -q &");
 #endif
 
@@ -1464,11 +1465,7 @@ static void rkwifi_check_ip(void)
 			}
 		}
 
-#ifdef LF_NETWORK_PORTAL
-		if (i == 14) {
-			exec_command_system("dhcpcd -n wlan0");
-		}
-#else
+#ifndef LF_NETWORK_PORTAL
 		if (i > 13) {
 			exec_command_system("killall udhcpc");
 			usleep(300000);
@@ -1506,12 +1503,7 @@ static bool check_wifi_isconnected(void) {
 				pr_info("wifi is connected.\n");
 				break;
 			} else {
-#ifdef LF_NETWORK_PORTAL
-				if ((!(i%30)) || flag) {
-					flag = 0;
-					exec_command_system("dhcpcd -n wlan0");
-				}
-#else
+#ifndef LF_NETWORK_PORTAL
 				if ((!(i%30)) || flag) {
 					flag = 0;
 					exec_command_system("killall udhcpc");
