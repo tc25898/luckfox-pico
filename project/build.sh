@@ -385,7 +385,9 @@ function save_board_config() {
 
 function unset_board_config_all() {
 	local tmp_file=$(mktemp)
-	grep -oh "^export.*RK_.*=" $(find cfg -name "BoardConfig*.mk") >$tmp_file
+	# Match only RK_* names: "^export.*RK_.*=" also matched LF_NETWORK_PROFILE
+	# ("NETWORK_") and discarded a profile passed in the environment.
+	grep -oh "^export RK_[A-Za-z0-9_]*=" $(find cfg -name "BoardConfig*.mk") >$tmp_file
 	source $tmp_file
 	rm -f $tmp_file
 }
@@ -2526,15 +2528,17 @@ function post_overlay() {
 		fi
 	done
 
-	# A preset-network image uses the vendor's udhcpc, not the Buildroot dhcpcd daemon.
-	if [ "${LF_NETWORK_PROFILE:-}" = luckfox ]; then
-		rm -f "$RK_PROJECT_PACKAGE_ROOTFS_DIR/etc/init.d/S41dhcpcd" \
-			"$RK_PROJECT_PACKAGE_ROOTFS_DIR/etc/backyard-network-profile"
-	elif [ "${LF_NETWORK_PROFILE:-}" = portal ]; then
+	# Boards with a network profile (Pico Pi) use the S41dhcpcd manager as their
+	# only DHCP client in both profiles. Other boards keep their own setup;
+	# Busybox FASTBOOT rootfs, for example, has no dhcpcd.
+	if [ -n "${LF_NETWORK_PROFILE:-}" ]; then
 		[ -x "$RK_PROJECT_PACKAGE_ROOTFS_DIR/etc/init.d/S41dhcpcd" ] || {
-			echo "Portal firmware needs S41dhcpcd; rebuild the rootfs before switching profiles" >&2
+			echo "Network profile $LF_NETWORK_PROFILE needs S41dhcpcd; rebuild the rootfs" >&2
 			return 1
 		}
+	fi
+	if [ "${LF_NETWORK_PROFILE:-}" = luckfox ]; then
+		rm -f "$RK_PROJECT_PACKAGE_ROOTFS_DIR/etc/backyard-network-profile"
 	fi
 }
 
