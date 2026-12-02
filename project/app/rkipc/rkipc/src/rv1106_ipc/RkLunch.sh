@@ -41,11 +41,8 @@ network_init() {
 	else
 		echo $ethaddr1 >/data/ethaddr.txt
 	fi
-	if grep -qx portal /etc/backyard-network-profile 2>/dev/null; then
-		ifconfig eth0 up
-	else
-		ifconfig eth0 up && udhcpc -i eth0 >/dev/null 2>&1
-	fi
+	# S41dhcpcd leases eth0 once it has carrier, as it does wlan0.
+	ifconfig eth0 up
 }
 
 post_chk() {
