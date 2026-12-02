@@ -2528,11 +2528,15 @@ function post_overlay() {
 		fi
 	done
 
-	# Both network profiles use the S41dhcpcd manager as their only DHCP client.
-	[ -x "$RK_PROJECT_PACKAGE_ROOTFS_DIR/etc/init.d/S41dhcpcd" ] || {
-		echo "Firmware needs S41dhcpcd; rebuild the rootfs" >&2
-		return 1
-	}
+	# Boards with a network profile (Pico Pi) use the S41dhcpcd manager as their
+	# only DHCP client in both profiles. Other boards keep their own setup;
+	# Busybox FASTBOOT rootfs, for example, has no dhcpcd.
+	if [ -n "${LF_NETWORK_PROFILE:-}" ]; then
+		[ -x "$RK_PROJECT_PACKAGE_ROOTFS_DIR/etc/init.d/S41dhcpcd" ] || {
+			echo "Network profile $LF_NETWORK_PROFILE needs S41dhcpcd; rebuild the rootfs" >&2
+			return 1
+		}
+	fi
 	if [ "${LF_NETWORK_PROFILE:-}" = luckfox ]; then
 		rm -f "$RK_PROJECT_PACKAGE_ROOTFS_DIR/etc/backyard-network-profile"
 	fi
