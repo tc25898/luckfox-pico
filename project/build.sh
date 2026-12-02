@@ -385,7 +385,9 @@ function save_board_config() {
 
 function unset_board_config_all() {
 	local tmp_file=$(mktemp)
-	grep -oh "^export.*RK_.*=" $(find cfg -name "BoardConfig*.mk") >$tmp_file
+	# Match only RK_* names: "^export.*RK_.*=" also matched LF_NETWORK_PROFILE
+	# ("NETWORK_") and discarded a profile passed in the environment.
+	grep -oh "^export RK_[A-Za-z0-9_]*=" $(find cfg -name "BoardConfig*.mk") >$tmp_file
 	source $tmp_file
 	rm -f $tmp_file
 }
