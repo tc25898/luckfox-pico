@@ -2526,15 +2526,13 @@ function post_overlay() {
 		fi
 	done
 
-	# A preset-network image uses the vendor's udhcpc, not the Buildroot dhcpcd daemon.
+	# Both network profiles use the S41dhcpcd manager as their only DHCP client.
+	[ -x "$RK_PROJECT_PACKAGE_ROOTFS_DIR/etc/init.d/S41dhcpcd" ] || {
+		echo "Firmware needs S41dhcpcd; rebuild the rootfs" >&2
+		return 1
+	}
 	if [ "${LF_NETWORK_PROFILE:-}" = luckfox ]; then
-		rm -f "$RK_PROJECT_PACKAGE_ROOTFS_DIR/etc/init.d/S41dhcpcd" \
-			"$RK_PROJECT_PACKAGE_ROOTFS_DIR/etc/backyard-network-profile"
-	elif [ "${LF_NETWORK_PROFILE:-}" = portal ]; then
-		[ -x "$RK_PROJECT_PACKAGE_ROOTFS_DIR/etc/init.d/S41dhcpcd" ] || {
-			echo "Portal firmware needs S41dhcpcd; rebuild the rootfs before switching profiles" >&2
-			return 1
-		}
+		rm -f "$RK_PROJECT_PACKAGE_ROOTFS_DIR/etc/backyard-network-profile"
 	fi
 }
 
