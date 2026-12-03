@@ -2778,9 +2778,6 @@ function build_save() {
 		export STUB_PATCH_PATH=$STUB_PATH/PATCHES
 		export STUB_PARENT_PATH="$SDK_ROOT_DIR"/IMAGE
 		STUB_DEBUG_FILES_PATH="$STUB_PATH/DEBUG_FILES"
-		# Keep only the latest archive: each copies all images (about 1 GiB).
-		[ -z "$SDK_ROOT_DIR" ] || [ ! -d "$STUB_PARENT_PATH" ] ||
-			find "$STUB_PARENT_PATH" -mindepth 1 -maxdepth 1 -type d -name '*_RELEASE_TEST' -exec rm -r {} +
 		mkdir -p $STUB_PATH $STUB_PATCH_PATH
 
 		mkdir -p $STUB_PATH/IMAGES/

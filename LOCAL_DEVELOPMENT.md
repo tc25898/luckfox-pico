@@ -107,6 +107,22 @@ The current extraction is already patched. SDK extraction automation remains
 deferred; there is no third PR. Changing package recipes in a partially
 built tree may require package reconfiguration or re-extraction.
 
+## Repeat builds
+
+`sync-board-files.sh` and `post_overlay` remove patches and overlay files
+that an earlier build copied and the current SDK no longer provides, and
+rebuild busybox, bluez5_utils and mpv when their patches or BusyBox config
+change. They only know files recorded since that change, so a tree built
+before it needs one clean build:
+
+```sh
+make -C sysdrv buildroot_clean   # re-extracted and rebuilt (about an hour)
+./build.sh clean rootfs          # persistent packaging rootfs
+```
+
+Firmware archives under `IMAGE/` (about 1 GiB per build) are not removed
+automatically; delete old ones by hand.
+
 ## Generated outputs
 
 The existing rebuilt hostapd, hostapd_cli, and librkwifibt.so outputs are
