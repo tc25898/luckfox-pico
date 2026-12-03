@@ -21,8 +21,8 @@ update its configuration and rebuild only BusyBox from the SDK root:
 
 ```sh
 cp sysdrv/tools/board/buildroot/busybox.config \
-  sysdrv/source/buildroot/buildroot-2023.02.6/package/busybox/busybox.config
-make -C sysdrv/source/buildroot/buildroot-2023.02.6 busybox-reconfigure
+  sysdrv/source/buildroot/buildroot-2023.02.11/package/busybox/busybox.config
+make -C sysdrv/source/buildroot/buildroot-2023.02.11 busybox-reconfigure
 ```
 
 This enables a capability; it does not launch a server or choose a bind
