@@ -120,6 +120,13 @@ make -C sysdrv buildroot_clean   # re-extracted and rebuilt (about an hour)
 Firmware archives under `IMAGE/` (about 1 GiB per build) are not removed
 automatically; delete old ones by hand.
 
+After changing the Buildroot version, the new version extracts into a fresh
+directory, but the rootfs outputs are not versioned: run
+`./build.sh clean rootfs` once before the first SDK build, so files from the
+old version do not survive. That build creates the new staging sysroot;
+build it before staging the backyard-defense application against it (see
+its deployment docs).
+
 ## Generated outputs
 
 The existing rebuilt hostapd, hostapd_cli, and librkwifibt.so outputs are
