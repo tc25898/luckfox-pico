@@ -9,6 +9,23 @@ delay_time=""
 input_file="$1"
 input_path="$2"
 
+# backyard-defense ota-ssh.sh leaves a verified package here; S15linkmount_recovery
+# mounts /userdata. Other boards never create it and keep the SD card path.
+OTA_DIR=/userdata/ota
+ota_result() {
+  [ "$input_path" = "$OTA_DIR" ] && echo "$(date) $*" > "$OTA_DIR/result"
+  return 0
+}
+if [ -z "$input_file" ] && [ -f "$OTA_DIR/update_ota.tar" ]; then
+  input_file=$OTA_DIR/update_ota.tar
+  input_path=$OTA_DIR
+fi
+# Recovery has no network; this log is the only record of what it did.
+if [ -d "$OTA_DIR" ]; then
+  exec >>"$OTA_DIR/recovery.log" 2>&1
+  echo "=== recovery $(cat /proc/uptime) package=${input_file:-none}"
+fi
+
 sleep 1
 echo "Ready to update."
 
@@ -23,18 +40,45 @@ if [ -f "$input_file" ]; then
   tar -xvf $UPDATE_PACKAGE -C $UPDATE_OTA_DIR_PATH
   if [ $? -ne 0 ]; then
     echo "Error: Decompression failed, please check the update package(tar)."
+    if [ "$input_path" = "$OTA_DIR" ]; then
+      ota_result "failed: package could not be unpacked, nothing written"
+      rm -rf $UPDATE_OTA_DIR_PATH
+      sh /usr/bin/RK_OTA_erase_misc.sh && reboot
+    fi
+    exit 1
+  fi
+
+  # Check every image before writing anything; a bad package leaves the
+  # installed system untouched and boots it again.
+  if [ -f $UPDATE_OTA_DIR_PATH/SHA256SUMS ] &&
+     ! (cd $UPDATE_OTA_DIR_PATH && sha256sum -c SHA256SUMS); then
+    echo "Error: checksum mismatch, nothing written."
+    ota_result "failed: checksum mismatch, nothing written"
+    rm -rf $UPDATE_OTA_DIR_PATH
+    sh /usr/bin/RK_OTA_erase_misc.sh && reboot
     exit 1
   fi
 
   sh $UPDATE_OTA_DIR_PATH/RK_OTA_update.sh
   if [ $? -eq 0 ]; then
     echo "Upgrade successfully."
+    ota_result "ok"
     rm -rf $UPDATE_OTA_DIR_PATH
+    [ "$input_path" = "$OTA_DIR" ] && rm -f "$UPDATE_PACKAGE" "$OTA_DIR/attempts"
     reboot
     return
   else
     echo "Error: Upgrade failed, please check the partition."
     rm -rf $UPDATE_OTA_DIR_PATH
+    if [ "$input_path" = "$OTA_DIR" ]; then
+      # misc still requests recovery, so the next boot retries; give up after
+      # three failed writes instead of looping.
+      attempts=$(( $(cat "$OTA_DIR/attempts" 2>/dev/null || echo 0) + 1 ))
+      echo $attempts > "$OTA_DIR/attempts"
+      ota_result "failed: write error, attempt $attempts"
+      [ $attempts -lt 3 ] || sh /usr/bin/RK_OTA_erase_misc.sh
+      reboot
+    fi
     exit 1
   fi
 else

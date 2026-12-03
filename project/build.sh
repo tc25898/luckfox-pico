@@ -1090,11 +1090,20 @@ EOF
 
 	case $RK_BOOT_MEDIUM in
 	emmc | spi_nor | sd_card)
+		# build_ota gzips the images; plain .img members still work.
 		echo "for image in \$(ls /dev/block/by-name)" >>$ota_script
 		echo "do" >>$ota_script
-		echo "	if [ -f \$COMMON_DIR/\${image}.img ];then" >>$ota_script
+		echo "	if [ -f \$COMMON_DIR/\${image}.img.gz ];then" >>$ota_script
 		echo "		echo \"Writing \$image...\"" >>$ota_script
-		echo "		dd if=\$COMMON_DIR/\${image}.img of=/dev/block/by-name/\$image" >>$ota_script
+		echo "		rm -f /tmp/ota-gunzip-failed" >>$ota_script
+		echo "		{ gunzip -c \$COMMON_DIR/\${image}.img.gz || : >/tmp/ota-gunzip-failed; } | dd of=/dev/block/by-name/\$image bs=1M conv=fsync" >>$ota_script
+		echo "		if [ \$? -ne 0 ] || [ -e /tmp/ota-gunzip-failed ];then" >>$ota_script
+		echo "			echo \"Error: \$image write failed.\"" >>$ota_script
+		echo "			exit 1" >>$ota_script
+		echo "		fi" >>$ota_script
+		echo "	elif [ -f \$COMMON_DIR/\${image}.img ];then" >>$ota_script
+		echo "		echo \"Writing \$image...\"" >>$ota_script
+		echo "		dd if=\$COMMON_DIR/\${image}.img of=/dev/block/by-name/\$image bs=1M conv=fsync" >>$ota_script
 		echo "		if [ \$? -ne 0 ];then" >>$ota_script
 		echo "			echo \"Error: \$image write failed.\"" >>$ota_script
 		echo "			exit 1" >>$ota_script
@@ -1160,10 +1169,32 @@ function build_ota() {
 
 	[[ "$RK_ENABLE_RECOVERY" = "y" ]] && update_script="-C $OTA_SCRIPT_PATH RK_OTA_update.sh"
 
+	# Recovery streams these through gunzip (block media only); about a
+	# quarter of the raw size, and nothing raw is unpacked on the board.
+	case $RK_BOOT_MEDIUM in
+	emmc | spi_nor | sd_card)
+		local img gz_img
+		for img in $update_img; do
+			gzip -n -6 -c $RK_PROJECT_OUTPUT_IMAGE/$img >$RK_PROJECT_OUTPUT_IMAGE/$img.gz
+			gz_img="$gz_img $img.gz"
+		done
+		update_img="$gz_img"
+		;;
+	esac
+
+	# Recovery and the on-device trigger verify every member before writing.
+	(
+		cd $RK_PROJECT_OUTPUT_IMAGE && sha256sum $update_img
+		if [[ "$RK_ENABLE_RECOVERY" = "y" ]]; then
+			cd $OTA_SCRIPT_PATH && sha256sum RK_OTA_update.sh
+		fi
+	) >$RK_PROJECT_OUTPUT_IMAGE/SHA256SUMS
+
 	tar_cmd="tar -cvhf  $RK_PROJECT_OUTPUT_IMAGE/update_ota.tar \
-	             -C $RK_PROJECT_OUTPUT_IMAGE $update_img \
+	             -C $RK_PROJECT_OUTPUT_IMAGE $update_img SHA256SUMS \
 	             $update_script"
 	eval $tar_cmd
+	(cd $RK_PROJECT_OUTPUT_IMAGE && rm -f *.img.gz)
 
 	finish_build
 }
@@ -2171,7 +2202,10 @@ function __GET_TARGET_PARTITION_FS_TYPE() {
 		fi
 
 		if [ "$part_name" = "userdata" -a "$RK_ENABLE_RECOVERY" = "y" ]; then
-			echo "mount_part $part_name $part_mountpoint $part_fs_type ;" >>$RK_PROJECT_FILE_RECOVERY_SCRIPT
+			# The recovery ramdisk starts before eMMC enumerates (the normal
+			# boot needs rootwait for the same reason). Wait for the device and
+			# never fsck or format userdata from recovery: it holds the package.
+			echo "for i in \$(seq 60); do [ -b /dev/block/by-name/$part_name ] && break; usleep 500000; done; mount -t $part_fs_type /dev/block/by-name/$part_name $part_mountpoint ;" >>$RK_PROJECT_FILE_RECOVERY_SCRIPT
 		fi
 
 		__MAKE_MOUNT_SCRIPT "mount_part $part_name $part_mountpoint $part_fs_type ;"
@@ -2539,6 +2573,28 @@ function post_overlay() {
 	fi
 	if [ "${LF_NETWORK_PROFILE:-}" = luckfox ]; then
 		rm -f "$RK_PROJECT_PACKAGE_ROOTFS_DIR/etc/backyard-network-profile"
+	fi
+
+	# This directory persists between builds: remove the previous
+	# application's files, which its own manifest lists, before adding the
+	# current one (or none), so no file outlives its application version.
+	local app_manifest="$RK_PROJECT_PACKAGE_ROOTFS_DIR/usr/share/backyard-defense/application-files.list"
+	if [ -f "$app_manifest" ]; then
+		awk '$2 ~ /^(usr|etc)\/[A-Za-z0-9_.\/-]+$/ && $2 !~ /\.\./ { print $2 }' "$app_manifest" |
+			while read -r app_file; do
+				rm -f "$RK_PROJECT_PACKAGE_ROOTFS_DIR/$app_file"
+			done
+		rm -f "$app_manifest"
+	fi
+
+	# Optional application tree (backyard-defense `just stage` output) built
+	# into rootfs, so a firmware image and its OTA package include it.
+	if [ -n "${BACKYARD_APP_ROOTFS:-}" ]; then
+		[ -d "$BACKYARD_APP_ROOTFS/usr/share/backyard-defense" ] || {
+			echo "BACKYARD_APP_ROOTFS is not a staged application tree: $BACKYARD_APP_ROOTFS" >&2
+			return 1
+		}
+		rsync -a "$BACKYARD_APP_ROOTFS"/ "$RK_PROJECT_PACKAGE_ROOTFS_DIR"/
 	fi
 }
 

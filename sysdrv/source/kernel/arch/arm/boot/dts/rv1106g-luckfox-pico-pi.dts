@@ -156,8 +156,12 @@
 /**********USB**********/
 &usbdrd_dwc3 {
 	status = "okay";
-	dr_mode = "peripheral";
-	//dr_mode = "host";
+	/*
+	 * Host: the backyard Pico Pi runs USB peripherals. The role lives in
+	 * this DTB, so every OTA (which rewrites boot) must carry it; the DIP
+	 * switch only routes the connector. Maskrom flashing does not use it.
+	 */
+	dr_mode = "host";
 };
 
 /**********RTC**********/
