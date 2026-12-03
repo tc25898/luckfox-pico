@@ -1094,7 +1094,7 @@ EOF
 		echo "do" >>$ota_script
 		echo "	if [ -f \$COMMON_DIR/\${image}.img ];then" >>$ota_script
 		echo "		echo \"Writing \$image...\"" >>$ota_script
-		echo "		dd if=\$COMMON_DIR/\${image}.img of=/dev/block/by-name/\$image" >>$ota_script
+		echo "		dd if=\$COMMON_DIR/\${image}.img of=/dev/block/by-name/\$image bs=1M conv=fsync" >>$ota_script
 		echo "		if [ \$? -ne 0 ];then" >>$ota_script
 		echo "			echo \"Error: \$image write failed.\"" >>$ota_script
 		echo "			exit 1" >>$ota_script
@@ -1160,8 +1160,16 @@ function build_ota() {
 
 	[[ "$RK_ENABLE_RECOVERY" = "y" ]] && update_script="-C $OTA_SCRIPT_PATH RK_OTA_update.sh"
 
+	# Recovery and the on-device trigger verify every member before writing.
+	(
+		cd $RK_PROJECT_OUTPUT_IMAGE && sha256sum $update_img
+		if [[ "$RK_ENABLE_RECOVERY" = "y" ]]; then
+			cd $OTA_SCRIPT_PATH && sha256sum RK_OTA_update.sh
+		fi
+	) >$RK_PROJECT_OUTPUT_IMAGE/SHA256SUMS
+
 	tar_cmd="tar -cvhf  $RK_PROJECT_OUTPUT_IMAGE/update_ota.tar \
-	             -C $RK_PROJECT_OUTPUT_IMAGE $update_img \
+	             -C $RK_PROJECT_OUTPUT_IMAGE $update_img SHA256SUMS \
 	             $update_script"
 	eval $tar_cmd
 
@@ -2539,6 +2547,16 @@ function post_overlay() {
 	fi
 	if [ "${LF_NETWORK_PROFILE:-}" = luckfox ]; then
 		rm -f "$RK_PROJECT_PACKAGE_ROOTFS_DIR/etc/backyard-network-profile"
+	fi
+
+	# Optional application tree (backyard-defense `just stage` output) built
+	# into rootfs, so a firmware image and its OTA package include it.
+	if [ -n "${BACKYARD_APP_ROOTFS:-}" ]; then
+		[ -d "$BACKYARD_APP_ROOTFS/usr/share/backyard-defense" ] || {
+			echo "BACKYARD_APP_ROOTFS is not a staged application tree: $BACKYARD_APP_ROOTFS" >&2
+			return 1
+		}
+		rsync -a "$BACKYARD_APP_ROOTFS"/ "$RK_PROJECT_PACKAGE_ROOTFS_DIR"/
 	fi
 }
 

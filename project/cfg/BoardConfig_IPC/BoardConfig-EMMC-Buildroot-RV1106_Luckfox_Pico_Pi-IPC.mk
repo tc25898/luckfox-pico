@@ -39,7 +39,9 @@ export RK_UBOOT_DEFCONFIG_FRAGMENT=rk-emmc.config
 # rootfs only holds replaceable OS files. userdata has an explicit size, not
 # "-": a content-sized image (5 MiB, 1 KiB blocks) cannot safely grow to 6 GiB
 # at boot. About 63 MiB of the 7.1 GiB eMMC stays unallocated.
-export RK_PARTITION_CMD_IN_ENV="32K(env),512K@32K(idblock),256K(uboot),32M(boot),32M(oem),1G(rootfs),6G(userdata)"
+# misc and recovery follow userdata so existing partitions keep their numbers
+# and offsets; they fit in the eMMC space that was unallocated (~63 MiB).
+export RK_PARTITION_CMD_IN_ENV="32K(env),512K@32K(idblock),256K(uboot),32M(boot),32M(oem),1G(rootfs),6G(userdata),64K(misc),32M(recovery)"
 
 # config partition's filesystem type (squashfs is readonly)
 # emmc:    squashfs/ext4
@@ -78,8 +80,17 @@ export RK_ARCH=arm
 # Target Toolchain Cross Compile
 export RK_TOOLCHAIN_CROSS=arm-rockchip830-linux-uclibcgnueabihf
 
-#misc image
-export RK_MISC=wipe_all-misc.img
+# misc image: blank. The SDK's recovery-misc.img requests "--wipe_all", which
+# would erase userdata on the first boot after flashing.
+export RK_MISC=blank-misc.img
+
+# Recovery-based OTA: the application's ota-ssh.sh asks U-Boot (via misc) to boot the
+# recovery partition, which writes boot, rootfs and oem from
+# /userdata/ota/update_ota.tar. U-Boot, misc, recovery and userdata are never
+# written by OTA.
+export RK_ENABLE_RECOVERY=y
+export RK_RECOVERY_KERNEL_DEFCONFIG_FRAGMENT="rv1106-recovery.config"
+export RK_OTA_RESOURCE="boot.img rootfs.img oem.img"
 
 # Uboot defconfig
 export RK_UBOOT_DEFCONFIG=luckfox_rv1106_uboot_defconfig
@@ -130,7 +141,7 @@ export RK_PRE_BUILD_USERDATA_SCRIPT=luckfox-userdata-pre.sh
 
 # declare overlay directory
 export RK_POST_OVERLAY="overlay-luckfox-config overlay-luckfox-buildroot-init overlay-luckfox-buildroot-shadow\
-			overlay-luckfox-ppp overlay-luckfox-buildroot-sim7600g"
+			overlay-luckfox-ppp overlay-luckfox-buildroot-sim7600g overlay-backyard-ota"
 
 # Select the portal explicitly; an unset profile keeps Luckfox networking.
 export LF_NETWORK_PROFILE="${LF_NETWORK_PROFILE:-luckfox}"

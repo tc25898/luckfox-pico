@@ -1,0 +1,9 @@
+#!/bin/sh
+# SSH identity lives on /userdata so a rootfs OTA keeps the host key that
+# clients pin and the authorized keys written by the ADB bootstrap.
+[ "${1:-}" = start ] || exit 0
+mountpoint -q /userdata || exit 0
+umask 077
+mkdir -p /userdata/ssh
+[ -s /userdata/ssh/ssh_host_ed25519_key ] ||
+    /usr/bin/ssh-keygen -q -t ed25519 -N "" -f /userdata/ssh/ssh_host_ed25519_key
