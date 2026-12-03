@@ -1,0 +1,28 @@
+Subject: [PATCH] httpd: fix index.html with CGI and no basic auth
+
+A directory URL gets index.html appended, which is truncated again before
+the headers are read when ENABLE_FEATURE_HTTPD_BASIC_AUTH or
+ENABLE_FEATURE_HTTPD_CGI is set, but only restored when
+ENABLE_FEATURE_HTTPD_BASIC_AUTH is set. With CGI and no Basic Auth, "/"
+and every "<dir>/" return 404 although index.html exists.
+
+Same fix as posted upstream for bug 13991:
+https://lists.busybox.net/pipermail/busybox/2022-June/089759.html
+https://lists.busybox.net/pipermail/busybox/2022-August/089835.html
+
+Upstream: not merged in 1.36.1
+---
+ networking/httpd.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+--- a/networking/httpd.c
++++ b/networking/httpd.c
+@@ -2614,7 +2614,7 @@
+ 	/* !CGI: it can be only GET or HEAD */
+ #endif
+ 
+-#if ENABLE_FEATURE_HTTPD_BASIC_AUTH
++#if ENABLE_FEATURE_HTTPD_BASIC_AUTH || ENABLE_FEATURE_HTTPD_CGI
+ 	/* Restore truncated .../index.html */
+ 	if (urlp[-1] == '/')
+ 		urlp[0] = index_page[0];
