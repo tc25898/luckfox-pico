@@ -13,7 +13,7 @@ start() {
 	# Create any missing keys
 	/usr/bin/ssh-keygen -A
 	# Boards with SSH identity on /userdata refresh it on every start.
-	[ -x /etc/init.d/S49ssh-identity ] && /etc/init.d/S49ssh-identity start
+	[ -x /usr/libexec/backyard-ssh-identity ] && /usr/libexec/backyard-ssh-identity
 
 	printf "Starting sshd: "
 	/usr/sbin/sshd

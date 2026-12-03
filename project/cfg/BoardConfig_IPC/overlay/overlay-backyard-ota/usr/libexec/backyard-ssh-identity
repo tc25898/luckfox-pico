@@ -3,8 +3,8 @@
 # clients pin and the authorized keys. Until a key exists, sshd also accepts
 # the published root password, so a freshly flashed board can be set up over
 # the network (ssh-copy-id) without ADB. S50sshd runs this before every sshd
-# start, so restarting sshd after installing a key closes that window.
-[ "${1:-}" = start ] || exit 0
+# start, boot included, so restarting sshd after installing a key closes that
+# window.
 rm -f /run/sshd-bootstrap.conf
 mountpoint -q /userdata || exit 0
 umask 077

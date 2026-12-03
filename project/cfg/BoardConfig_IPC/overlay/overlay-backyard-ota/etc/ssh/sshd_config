@@ -1,4 +1,4 @@
-# First-boot window: S49ssh-identity writes /run/sshd-bootstrap.conf, enabling
+# First-boot window: backyard-ssh-identity writes /run/sshd-bootstrap.conf, enabling
 # the published root password, only while no authorized key exists. OpenSSH
 # keeps the first value of each setting, so this include must stay first.
 Include /run/sshd-bootstrap*.conf
@@ -21,7 +21,7 @@ Include /run/sshd-bootstrap*.conf
 #ListenAddress ::
 
 # The host key lives on /userdata so a rootfs OTA keeps the client's pinned
-# key (S49ssh-identity creates it); the rootfs key is the fallback.
+# key (backyard-ssh-identity creates it); the rootfs key is the fallback.
 HostKey /userdata/ssh/ssh_host_ed25519_key
 HostKey /etc/ssh/ssh_host_ed25519_key
 
@@ -45,7 +45,7 @@ PubkeyAuthentication yes
 
 # The default is to check both .ssh/authorized_keys and .ssh/authorized_keys2
 # but this is overridden so installations will only check .ssh/authorized_keys
-# /root/.ssh/authorized_keys links here (S49ssh-identity).
+# /root/.ssh/authorized_keys links here (backyard-ssh-identity).
 AuthorizedKeysFile	/userdata/ssh/authorized_keys
 
 #AuthorizedPrincipalsFile none
