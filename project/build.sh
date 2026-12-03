@@ -2555,6 +2555,23 @@ function post_overlay() {
 	tmp_path=$(realpath $BOARD_CONFIG)
 	tmp_path=$(dirname $tmp_path)
 
+	# This directory persists between builds and rsync only adds: remove the
+	# files an earlier build's overlays provided and the current ones no
+	# longer do (e.g. a renamed init script). The list sits next to the
+	# rootfs directory, so it is not packed into the image.
+	local overlay_list="${RK_PROJECT_PACKAGE_ROOTFS_DIR%/}.overlay-files"
+	local current_list stale
+	current_list=$(for overlay_dir in $RK_POST_OVERLAY; do
+		[ -d "$tmp_path/overlay/$overlay_dir" ] &&
+			(cd "$tmp_path/overlay/$overlay_dir" && find . \( -type f -o -type l \) ! -name .empty | sed 's@^\./@@')
+	done | LC_ALL=C sort -u)
+	if [ -f "$overlay_list" ]; then
+		LC_ALL=C comm -23 "$overlay_list" <(echo "$current_list") | while read -r stale; do
+			rm -f "$RK_PROJECT_PACKAGE_ROOTFS_DIR/$stale"
+		done
+	fi
+	echo "$current_list" >"$overlay_list"
+
 	for overlay_dir in $RK_POST_OVERLAY; do
 		if [ -d "$tmp_path/overlay/$overlay_dir" ]; then
 			rsync -a --ignore-times --keep-dirlinks --chmod=u=rwX,go=rX --exclude .empty \
@@ -2761,6 +2778,9 @@ function build_save() {
 		export STUB_PATCH_PATH=$STUB_PATH/PATCHES
 		export STUB_PARENT_PATH="$SDK_ROOT_DIR"/IMAGE
 		STUB_DEBUG_FILES_PATH="$STUB_PATH/DEBUG_FILES"
+		# Keep only the latest archive: each copies all images (about 1 GiB).
+		[ -z "$SDK_ROOT_DIR" ] || [ ! -d "$STUB_PARENT_PATH" ] ||
+			find "$STUB_PARENT_PATH" -mindepth 1 -maxdepth 1 -type d -name '*_RELEASE_TEST' -exec rm -r {} +
 		mkdir -p $STUB_PATH $STUB_PATCH_PATH
 
 		mkdir -p $STUB_PATH/IMAGES/
