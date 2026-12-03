@@ -40,31 +40,37 @@
 };
 
 /**********CRU**********/
-//&cru {
-//	assigned-clocks =
-//		<&cru PLL_GPLL>, <&cru PLL_CPLL>,
-//		<&cru ARMCLK>,
-//		<&cru ACLK_PERI_ROOT>, <&cru HCLK_PERI_ROOT>,
-//		<&cru PCLK_PERI_ROOT>, <&cru ACLK_BUS_ROOT>,
-//		<&cru PCLK_TOP_ROOT>, <&cru PCLK_PMU_ROOT>,
-//		<&cru HCLK_PMU_ROOT>, <&cru CLK_500M_SRC>;
-//	assigned-clock-rates =
-//		<1188000000>, <700000000>,
-//		<1104000000>,
-//		<400000000>, <200000000>,
-//		<100000000>, <300000000>,
-//		<100000000>, <100000000>,
-//		<200000000>, <700000000>;
-//};
+/*
+ * NPU at 594 MHz: ACLK_NPU_ROOT has no divider, so clk_500m_src moves from
+ * CPLL (1000 / 2) to GPLL (1188 / 2). clk_500m_src also feeds aclk_ddr_root,
+ * which therefore runs at 594 too; CPLL and every other clock keep their
+ * stock rates (the list is rv1106.dtsi's plus CLK_500M_SRC). The vendor
+ * 700 MHz setting (CPLL 700) gave RKNPU job timeouts on this board.
+ * To return to stock 420 MHz, delete this block and &npu below.
+ */
+&cru {
+	assigned-clocks =
+		<&cru PLL_GPLL>, <&cru PLL_CPLL>,
+		<&cru ARMCLK>,
+		<&cru ACLK_PERI_ROOT>, <&cru HCLK_PERI_ROOT>,
+		<&cru PCLK_PERI_ROOT>, <&cru ACLK_BUS_ROOT>,
+		<&cru PCLK_TOP_ROOT>, <&cru PCLK_PMU_ROOT>,
+		<&cru HCLK_PMU_ROOT>, <&cru CLK_500M_SRC>;
+	assigned-clock-parents =
+		<0>, <0>, <0>, <0>, <0>, <0>, <0>, <0>, <0>, <0>,
+		<&cru PLL_GPLL>;
+	assigned-clock-rates =
+		<1188000000>, <1000000000>,
+		<1104000000>,
+		<400000000>, <200000000>,
+		<100000000>, <300000000>,
+		<100000000>, <100000000>,
+		<200000000>, <594000000>;
+};
 
 /**********NPU**********/
-/*
- * 500 MHz from clk_500m_src at its stock rate (CPLL 1000 MHz / 2), which
- * also feeds aclk_ddr_root; no PLL or other clock changes. 700 MHz (the
- * CRU block above) gave RKNPU job timeouts on this board.
- */
 &npu {
-	assigned-clock-rates = <500000000>;
+	assigned-clock-rates = <594000000>;
 };
 
 /**********EMMC**********/
