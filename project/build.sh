@@ -2179,7 +2179,10 @@ function __GET_TARGET_PARTITION_FS_TYPE() {
 		fi
 
 		if [ "$part_name" = "userdata" -a "$RK_ENABLE_RECOVERY" = "y" ]; then
-			echo "mount_part $part_name $part_mountpoint $part_fs_type ;" >>$RK_PROJECT_FILE_RECOVERY_SCRIPT
+			# The recovery ramdisk starts before eMMC enumerates (the normal
+			# boot needs rootwait for the same reason). Wait for the device and
+			# never fsck or format userdata from recovery: it holds the package.
+			echo "for i in \$(seq 60); do [ -b /dev/block/by-name/$part_name ] && break; usleep 500000; done; mount -t $part_fs_type /dev/block/by-name/$part_name $part_mountpoint ;" >>$RK_PROJECT_FILE_RECOVERY_SCRIPT
 		fi
 
 		__MAKE_MOUNT_SCRIPT "mount_part $part_name $part_mountpoint $part_fs_type ;"

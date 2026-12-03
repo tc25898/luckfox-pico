@@ -20,6 +20,11 @@ if [ -z "$input_file" ] && [ -f "$OTA_DIR/update_ota.tar" ]; then
   input_file=$OTA_DIR/update_ota.tar
   input_path=$OTA_DIR
 fi
+# Recovery has no network; this log is the only record of what it did.
+if [ -d "$OTA_DIR" ]; then
+  exec >>"$OTA_DIR/recovery.log" 2>&1
+  echo "=== recovery $(cat /proc/uptime) package=${input_file:-none}"
+fi
 
 sleep 1
 echo "Ready to update."
