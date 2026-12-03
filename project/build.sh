@@ -2549,6 +2549,18 @@ function post_overlay() {
 		rm -f "$RK_PROJECT_PACKAGE_ROOTFS_DIR/etc/backyard-network-profile"
 	fi
 
+	# This directory persists between builds: remove the previous
+	# application's files, which its own manifest lists, before adding the
+	# current one (or none), so no file outlives its application version.
+	local app_manifest="$RK_PROJECT_PACKAGE_ROOTFS_DIR/usr/share/backyard-defense/application-files.list"
+	if [ -f "$app_manifest" ]; then
+		awk '$2 ~ /^(usr|etc)\/[A-Za-z0-9_.\/-]+$/ && $2 !~ /\.\./ { print $2 }' "$app_manifest" |
+			while read -r app_file; do
+				rm -f "$RK_PROJECT_PACKAGE_ROOTFS_DIR/$app_file"
+			done
+		rm -f "$app_manifest"
+	fi
+
 	# Optional application tree (backyard-defense `just stage` output) built
 	# into rootfs, so a firmware image and its OTA package include it.
 	if [ -n "${BACKYARD_APP_ROOTFS:-}" ]; then
