@@ -1,3 +1,8 @@
+# First-boot window: S49ssh-identity writes /run/sshd-bootstrap.conf, enabling
+# the published root password, only while no authorized key exists. OpenSSH
+# keeps the first value of each setting, so this include must stay first.
+Include /run/sshd-bootstrap*.conf
+
 #	$OpenBSD: sshd_config,v 1.104 2021/07/02 05:11:21 dtucker Exp $
 
 # This is the sshd server system-wide configuration file.  See
