@@ -1090,9 +1090,18 @@ EOF
 
 	case $RK_BOOT_MEDIUM in
 	emmc | spi_nor | sd_card)
+		# build_ota gzips the images; plain .img members still work.
 		echo "for image in \$(ls /dev/block/by-name)" >>$ota_script
 		echo "do" >>$ota_script
-		echo "	if [ -f \$COMMON_DIR/\${image}.img ];then" >>$ota_script
+		echo "	if [ -f \$COMMON_DIR/\${image}.img.gz ];then" >>$ota_script
+		echo "		echo \"Writing \$image...\"" >>$ota_script
+		echo "		rm -f /tmp/ota-gunzip-failed" >>$ota_script
+		echo "		{ gunzip -c \$COMMON_DIR/\${image}.img.gz || : >/tmp/ota-gunzip-failed; } | dd of=/dev/block/by-name/\$image bs=1M conv=fsync" >>$ota_script
+		echo "		if [ \$? -ne 0 ] || [ -e /tmp/ota-gunzip-failed ];then" >>$ota_script
+		echo "			echo \"Error: \$image write failed.\"" >>$ota_script
+		echo "			exit 1" >>$ota_script
+		echo "		fi" >>$ota_script
+		echo "	elif [ -f \$COMMON_DIR/\${image}.img ];then" >>$ota_script
 		echo "		echo \"Writing \$image...\"" >>$ota_script
 		echo "		dd if=\$COMMON_DIR/\${image}.img of=/dev/block/by-name/\$image bs=1M conv=fsync" >>$ota_script
 		echo "		if [ \$? -ne 0 ];then" >>$ota_script
@@ -1160,6 +1169,19 @@ function build_ota() {
 
 	[[ "$RK_ENABLE_RECOVERY" = "y" ]] && update_script="-C $OTA_SCRIPT_PATH RK_OTA_update.sh"
 
+	# Recovery streams these through gunzip (block media only); about a
+	# quarter of the raw size, and nothing raw is unpacked on the board.
+	case $RK_BOOT_MEDIUM in
+	emmc | spi_nor | sd_card)
+		local img gz_img
+		for img in $update_img; do
+			gzip -n -6 -c $RK_PROJECT_OUTPUT_IMAGE/$img >$RK_PROJECT_OUTPUT_IMAGE/$img.gz
+			gz_img="$gz_img $img.gz"
+		done
+		update_img="$gz_img"
+		;;
+	esac
+
 	# Recovery and the on-device trigger verify every member before writing.
 	(
 		cd $RK_PROJECT_OUTPUT_IMAGE && sha256sum $update_img
@@ -1172,6 +1194,7 @@ function build_ota() {
 	             -C $RK_PROJECT_OUTPUT_IMAGE $update_img SHA256SUMS \
 	             $update_script"
 	eval $tar_cmd
+	(cd $RK_PROJECT_OUTPUT_IMAGE && rm -f *.img.gz)
 
 	finish_build
 }
