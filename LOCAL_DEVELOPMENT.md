@@ -90,22 +90,19 @@ No hardware was flashed or tested.
 
 ## Preserved Buildroot fixes
 
-`sysdrv/tools/board/buildroot/local-host-compat.patch` records the changes
-already applied to the current extracted Buildroot 2023.02.6 directory.
-This preserves the fixes in Git instead of relying solely on ignored files.
-
-After extracting a fresh, unmodified copy of the bundled Buildroot archive,
-apply them before building packages:
+`sysdrv/tools/board/buildroot/local-host-compat.patch` holds the Buildroot
+recipe fixes needed to build the host tools with a current host compiler.
+`sysdrv/Makefile` applies it whenever it extracts the bundled Buildroot
+archive, so a fresh tree (new clone or version bump) needs no manual step.
+A tree extracted before that automation must be patched once by hand:
 
 ```sh
-cd sysdrv/source/buildroot/buildroot-2023.02.6
-patch --dry-run -p1 < ../../../tools/board/buildroot/local-host-compat.patch
+cd sysdrv/source/buildroot/buildroot-2023.02.11
 patch -p1 < ../../../tools/board/buildroot/local-host-compat.patch
 ```
 
-The current extraction is already patched. SDK extraction automation remains
-deferred; there is no third PR. Changing package recipes in a partially
-built tree may require package reconfiguration or re-extraction.
+Changing package recipes in a partially built tree may require package
+reconfiguration or re-extraction.
 
 ## Generated outputs
 
