@@ -2,8 +2,8 @@
 # SSH identity lives on /userdata so a rootfs OTA keeps the host key that
 # clients pin and the authorized keys. Until a key exists, sshd also accepts
 # the published root password, so a freshly flashed board can be set up over
-# the network (ssh-copy-id) without ADB; the window closes on the next boot or
-# sshd restart after a key is installed.
+# the network (ssh-copy-id) without ADB. S50sshd runs this before every sshd
+# start, so restarting sshd after installing a key closes that window.
 [ "${1:-}" = start ] || exit 0
 rm -f /run/sshd-bootstrap.conf
 mountpoint -q /userdata || exit 0
@@ -11,9 +11,14 @@ umask 077
 mkdir -p /userdata/ssh
 [ -s /userdata/ssh/ssh_host_ed25519_key ] ||
     /usr/bin/ssh-keygen -q -t ed25519 -N "" -f /userdata/ssh/ssh_host_ed25519_key
-# ssh-copy-id writes /root/.ssh, which a rootfs update replaces: keep it here.
-if [ ! -s /userdata/ssh/authorized_keys ] && [ -s /root/.ssh/authorized_keys ]; then
-    cp /root/.ssh/authorized_keys /userdata/ssh/authorized_keys
+# One key store: ssh-copy-id writes /root/.ssh/authorized_keys, so that is a
+# link to the userdata file. Keys an older rootfs kept there are merged once.
+keys=/userdata/ssh/authorized_keys
+mkdir -p /root/.ssh
+if [ -f /root/.ssh/authorized_keys ] && [ ! -L /root/.ssh/authorized_keys ]; then
+    cat "$keys" /root/.ssh/authorized_keys 2>/dev/null | sort -u > "$keys.new" &&
+        mv "$keys.new" "$keys" && rm /root/.ssh/authorized_keys
 fi
-[ -s /userdata/ssh/authorized_keys ] ||
+[ -L /root/.ssh/authorized_keys ] || ln -s "$keys" /root/.ssh/authorized_keys
+[ -s "$keys" ] ||
     printf 'PermitRootLogin yes\nPasswordAuthentication yes\n' > /run/sshd-bootstrap.conf
