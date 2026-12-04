@@ -148,11 +148,15 @@ source and project tracking live in the private `backyard-defense` repository.
 An unset profile defaults to `luckfox`. Use `LF_NETWORK_PROFILE=portal ./build.sh`
 to build the phone setup image.
 
-- `portal`: generate an empty WPA config, compile vendor WLAN control with
-  `dhcpcd`, and install the Portal-specific init override. Deploy the matching
-  Backyard Defense application for the phone setup portal.
-- `luckfox`: generate the preset SSID/PSK and keep the original `udhcpc`
-  control and vendor init scripts.
+- `portal`: generate an empty WPA config and install the Portal-specific
+  init override. Deploy the matching Backyard Defense application for the
+  phone setup portal.
+- `luckfox`: generate the preset SSID/PSK and keep the vendor init scripts.
+
+Both Pico Pi profiles require the S41dhcpcd service. The installed
+dhcpcd.conf assigns wlan0 and eth0 to dhcpcd and excludes tailscale0, usb0
+and wwan0; simcom-cm has its own udhcpc on wwan0. This describes intended
+interface ownership, not a device-verified claim about vendor DHCP invocations.
 
 Do not assume /etc or old /data profiles migrate across these two image
 policies. The Wi-Fi object is rebuilt when switching profiles; rebuild the

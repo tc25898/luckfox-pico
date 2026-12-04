@@ -9,16 +9,22 @@
 umask 077
 
 start() {
-	chown root:root /var/empty/
+	chown root:root /var/empty/ || return 1
 	# Create any missing keys
-	/usr/bin/ssh-keygen -A
+	/usr/bin/ssh-keygen -A || return 1
 	# Boards with SSH identity on /userdata refresh it on every start.
-	[ -x /usr/libexec/backyard-ssh-identity ] && /usr/libexec/backyard-ssh-identity
+	if [ -x /usr/libexec/backyard-ssh-identity ]; then
+		/usr/libexec/backyard-ssh-identity || return 1
+	fi
 
 	printf "Starting sshd: "
-	/usr/sbin/sshd
-	touch /var/lock/sshd
-	echo "OK"
+	if /usr/sbin/sshd; then
+		touch /var/lock/sshd
+		echo "OK"
+	else
+		echo "FAIL" >&2
+		return 1
+	fi
 }
 stop() {
 	printf "Stopping sshd: "
