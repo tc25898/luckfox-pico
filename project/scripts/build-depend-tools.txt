@@ -8,3 +8,5 @@ gperf --version,gperf
 dpkg --list |grep g++-.*-multilib, g++-multilib
 dpkg --list |grep gcc-.*-multilib, gcc-multilib
 make -v, make
+# for recovery and OTA image compression
+gzip -V, gzip

@@ -1076,6 +1076,7 @@ EOF
 		$RK_PROJECT_OUTPUT_IMAGE/recovery.img \
 		$RK_ARCH \
 		$fit_target_optional_param
+	check_partition_image_size recovery
 
 	# strip debug symbol
 	__RELEASE_FILESYSTEM_FILES $RK_PROJECT_PATH_RAMDISK_TINY_ROOTFS
@@ -1152,6 +1153,7 @@ EOF
 
 function build_ota() {
 	check_config RK_ENABLE_RECOVERY || check_config RK_ENABLE_OTA || return 0
+	check_partition_image_size boot
 
 	local update_img update_script tar_cmd
 
@@ -1218,6 +1220,9 @@ function build_tftp_sd_update() {
 function build_updateimg() {
 	# Enable building if env partition is no exist
 	check_config ENV_SIZE || return 0
+
+	check_partition_image_size boot
+	check_partition_image_size recovery
 
 	IMAGE_PATH=$RK_PROJECT_OUTPUT_IMAGE
 	PACK_TOOL_PATH=$SDK_ROOT_DIR/tools/linux/Linux_Pack_Firmware
@@ -2096,6 +2101,21 @@ function get_partition_size() {
 	return
 }
 
+# FIT images are produced outside the filesystem image sizing logic.
+# Compare logical file size (including sparse bytes) with the board layout.
+function check_partition_image_size() {
+	local part="$1" limit bytes image
+	image="$RK_PROJECT_OUTPUT_IMAGE/$part.img"
+	limit=$(get_partition_size "$part") || return 1
+	# Other board layouts may omit the partition or use a growable size.
+	[ "$limit" -gt 0 ] && [ -f "$image" ] || return 0
+	bytes=$(stat -Lc %s -- "$image") || return 1
+	if [ "$bytes" -gt "$limit" ]; then
+		msg_error "$part.img is $bytes bytes; partition holds $limit bytes"
+		return 1
+	fi
+}
+
 function is_growup_partition() {
 	local target_part_name partitions
 	target_part_name=$1
@@ -2694,6 +2714,8 @@ function build_firmware() {
 	fi
 	build_mkimg userdata $RK_PROJECT_PACKAGE_USERDATA_DIR
 
+	check_partition_image_size boot
+	check_partition_image_size recovery
 	build_tftp_sd_update
 
 	[ "$RK_ENABLE_RECOVERY" = "y" -o "$RK_ENABLE_OTA" = "y" ] && build_ota
