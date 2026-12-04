@@ -7,6 +7,8 @@ Enable the HTTP applet and native CGI execution in the tracked
 CONFIG_HTTPD=y
 CONFIG_FEATURE_HTTPD_PORT_DEFAULT=80
 CONFIG_FEATURE_HTTPD_CGI=y
+CONFIG_FEATURE_HTTPD_BASIC_AUTH=y
+CONFIG_FEATURE_HTTPD_AUTH_MD5=y
 ```
 
 This shared BusyBox config is copied by both fresh-extraction paths in
@@ -29,11 +31,15 @@ This enables a capability; it does not launch a server or choose a bind
 address. The HTTP applet is installed as `/usr/sbin/httpd`, linked to
 `/bin/busybox`. Applications provide their document root, CGI executable,
 configuration and startup policy separately. The default HTTP port is 80;
-a server can explicitly choose another port. No TLS or Basic Authentication
-options are enabled by this change. Compiler flags, global LTO settings,
-board/device-tree selection and vendor ipcweb remain unchanged.
+a server can explicitly choose another port. Native Basic Authentication and
+MD5-crypt password support are enabled in the tracked configuration, but
+require application-side credential provisioning. HTTP is not encrypted.
+Compiler flags, global LTO settings, board/device-tree selection and vendor
+ipcweb remain unchanged.
 
-## Validation (2026-10-24)
+## Historical validation (2026-10-24, HTTP/CGI only)
+
+This predates the Basic Auth configuration change and does not validate it.
 
 The targeted `busybox-reconfigure` command passed (exit 0) on the existing
 native Lubuntu build using SDK ARM GCC 8.3 and BusyBox 1.36.1. The generated

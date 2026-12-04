@@ -6,7 +6,10 @@
 # start, boot included, so restarting sshd after installing a key closes that
 # window.
 rm -f /run/sshd-bootstrap.conf
-mountpoint -q /userdata || exit 0
+if ! mountpoint -q /userdata; then
+    echo "backyard-ssh-identity: /userdata is not mounted; cannot prepare SSH identity" >&2
+    exit 1
+fi
 umask 077
 mkdir -p /userdata/ssh
 [ -s /userdata/ssh/ssh_host_ed25519_key ] ||
