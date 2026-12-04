@@ -38,9 +38,10 @@ export RK_UBOOT_DEFCONFIG_FRAGMENT=rk-emmc.config
 # Device state (config, Tailscale, model, event recordings) lives on userdata;
 # rootfs only holds replaceable OS files. userdata has an explicit size, not
 # "-": a content-sized image (5 MiB, 1 KiB blocks) cannot safely grow to 6 GiB
-# at boot. About 63 MiB of the 7.1 GiB eMMC stays unallocated.
-# misc and recovery follow userdata so existing partitions keep their numbers
-# and offsets; they fit in the eMMC space that was unallocated (~63 MiB).
+# at boot. misc and recovery follow userdata so existing partitions keep
+# their numbers and offsets. Total layout: 7264.84375 MiB (7.095 GiB).
+# A nominal 7.1 GiB capacity leaves only ~5.6 MiB; check the actual usable
+# eMMC capacity before flashing rather than relying on a rounded number.
 export RK_PARTITION_CMD_IN_ENV="32K(env),512K@32K(idblock),256K(uboot),32M(boot),32M(oem),1G(rootfs),6G(userdata),64K(misc),32M(recovery)"
 
 # config partition's filesystem type (squashfs is readonly)
