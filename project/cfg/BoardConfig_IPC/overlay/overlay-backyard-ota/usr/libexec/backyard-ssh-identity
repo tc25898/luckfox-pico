@@ -1,4 +1,5 @@
 #!/bin/sh
+set -e
 # SSH identity lives on /userdata so a rootfs OTA keeps the host key that
 # clients pin and the authorized keys. Until a key exists, sshd also accepts
 # the published root password, so a freshly flashed board can be set up over
@@ -19,8 +20,13 @@ mkdir -p /userdata/ssh
 keys=/userdata/ssh/authorized_keys
 mkdir -p /root/.ssh
 if [ -f /root/.ssh/authorized_keys ] && [ ! -L /root/.ssh/authorized_keys ]; then
-    cat "$keys" /root/.ssh/authorized_keys 2>/dev/null | sort -u > "$keys.new" &&
-        mv "$keys.new" "$keys" && rm /root/.ssh/authorized_keys
+    if [ -e "$keys" ]; then
+        sort -u "$keys" /root/.ssh/authorized_keys > "$keys.new"
+    else
+        sort -u /root/.ssh/authorized_keys > "$keys.new"
+    fi
+    mv "$keys.new" "$keys"
+    rm /root/.ssh/authorized_keys
 fi
 [ -L /root/.ssh/authorized_keys ] || ln -s "$keys" /root/.ssh/authorized_keys
 [ -s "$keys" ] ||
