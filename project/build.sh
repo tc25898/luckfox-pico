@@ -944,6 +944,8 @@ function build_recovery() {
 	local kernel_image
 	local kernel_dtb_file="$RK_PROJECT_PATH_RAMDISK/${RK_KERNEL_DTS/%.dts/.dtb}"
 	local ota_script="$OTA_SCRIPT_PATH/RK_OTA_update.sh"
+	local ota_images="${RK_OTA_RESOURCE:-uboot.img boot.img rootfs.img}"
+	local ota_partitions="${ota_images//.img/}"
 	local erase_misc_script="$RK_PROJECT_PATH_RAMDISK_TINY_ROOTFS/usr/bin/RK_OTA_erase_misc.sh"
 	local ramdisk_file="rootfs.cpio"
 
@@ -1091,9 +1093,10 @@ EOF
 	case $RK_BOOT_MEDIUM in
 	emmc | spi_nor | sd_card)
 		# build_ota gzips the images; plain .img members still work.
-		echo "for image in \$(ls /dev/block/by-name)" >>$ota_script
+		echo "for image in $ota_partitions" >>$ota_script
 		echo "do" >>$ota_script
 		echo "	if [ -f \$COMMON_DIR/\${image}.img.gz ];then" >>$ota_script
+		echo "		[ -e /dev/block/by-name/\$image ] || exit 1" >>$ota_script
 		echo "		echo \"Writing \$image...\"" >>$ota_script
 		echo "		rm -f /tmp/ota-gunzip-failed" >>$ota_script
 		echo "		{ gunzip -c \$COMMON_DIR/\${image}.img.gz || : >/tmp/ota-gunzip-failed; } | dd of=/dev/block/by-name/\$image bs=1M conv=fsync" >>$ota_script
@@ -1102,6 +1105,7 @@ EOF
 		echo "			exit 1" >>$ota_script
 		echo "		fi" >>$ota_script
 		echo "	elif [ -f \$COMMON_DIR/\${image}.img ];then" >>$ota_script
+		echo "		[ -e /dev/block/by-name/\$image ] || exit 1" >>$ota_script
 		echo "		echo \"Writing \$image...\"" >>$ota_script
 		echo "		dd if=\$COMMON_DIR/\${image}.img of=/dev/block/by-name/\$image bs=1M conv=fsync" >>$ota_script
 		echo "		if [ \$? -ne 0 ];then" >>$ota_script
@@ -1118,9 +1122,10 @@ EOF
 		echo "fi" >>$ota_script
 		;;
 	spi_nand | slc_nand)
-		echo "for image in \$(ls /dev/block/by-name)" >>$ota_script
+		echo "for image in $ota_partitions" >>$ota_script
 		echo "do" >>$ota_script
 		echo "	if [ -f \$COMMON_DIR/\${image}.img ];then" >>$ota_script
+		echo "		[ -e /dev/block/by-name/\$image ] || exit 1" >>$ota_script
 		echo "		echo \"Writing \$image...\"" >>$ota_script
 		echo "		mtd_path=\$(realpath /dev/block/by-name/\${image})" >>$ota_script
 		echo "		flash_eraseall \$mtd_path" >>$ota_script
@@ -1182,7 +1187,7 @@ function build_ota() {
 		;;
 	esac
 
-	# Recovery and the on-device trigger verify every member before writing.
+	# Unsigned checksums detect corruption of the images and update script.
 	(
 		cd $RK_PROJECT_OUTPUT_IMAGE && sha256sum $update_img
 		if [[ "$RK_ENABLE_RECOVERY" = "y" ]]; then

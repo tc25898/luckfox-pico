@@ -16,6 +16,26 @@ ota_result() {
   [ "$input_path" = "$OTA_DIR" ] && echo "$(date) $*" > "$OTA_DIR/result"
   return 0
 }
+# Verify exactly the image files and writer extracted from this package.
+# The manifest is unsigned: this checks corruption, not provenance.
+verify_package() (
+  cd "$1" || exit 1
+  [ -s SHA256SUMS ] && [ -f RK_OTA_update.sh ] || exit 1
+  set -- RK_OTA_update.sh
+  for image in *.img *.img.gz; do
+    [ ! -f "$image" ] || set -- "$@" "$image"
+  done
+  [ "$#" -gt 1 ] || exit 1
+  actual=$(sha256sum "$@") || exit 1
+  expected=$(sort SHA256SUMS) || exit 1
+  [ "$(printf '%s\n' "$actual" | sort)" = "$expected" ]
+)
+
+unpack_package() {
+  # Never let an interrupted extraction supply stale images or a manifest.
+  rm -rf "$2" && mkdir -p "$2" && tar -xvf "$1" -C "$2"
+}
+
 if [ -z "$input_file" ] && [ -f "$OTA_DIR/update_ota.tar" ]; then
   input_file=$OTA_DIR/update_ota.tar
   input_path=$OTA_DIR
@@ -36,9 +56,7 @@ if [ -f "$input_file" ]; then
   [ -d "$input_path" ] && UPDATE_OTA_DIR_PATH="$input_path/update"
 
   echo "Update package: $UPDATE_PACKAGE"
-  mkdir -p $UPDATE_OTA_DIR_PATH
-  tar -xvf $UPDATE_PACKAGE -C $UPDATE_OTA_DIR_PATH
-  if [ $? -ne 0 ]; then
+  if ! unpack_package "$UPDATE_PACKAGE" "$UPDATE_OTA_DIR_PATH"; then
     echo "Error: Decompression failed, please check the update package(tar)."
     if [ "$input_path" = "$OTA_DIR" ]; then
       ota_result "failed: package could not be unpacked, nothing written"
@@ -48,12 +66,9 @@ if [ -f "$input_file" ]; then
     exit 1
   fi
 
-  # Check every image before writing anything; a bad package leaves the
-  # installed system untouched and boots it again.
-  if [ -f $UPDATE_OTA_DIR_PATH/SHA256SUMS ] &&
-     ! (cd $UPDATE_OTA_DIR_PATH && sha256sum -c SHA256SUMS); then
-    echo "Error: checksum mismatch, nothing written."
-    ota_result "failed: checksum mismatch, nothing written"
+  if ! verify_package "$UPDATE_OTA_DIR_PATH"; then
+    echo "Error: missing, incomplete or invalid checksums; no images written."
+    ota_result "failed: missing, incomplete or invalid checksums; no images written"
     rm -rf $UPDATE_OTA_DIR_PATH
     sh /usr/bin/RK_OTA_erase_misc.sh && reboot
     exit 1
@@ -128,10 +143,11 @@ do
   if mount -t vfat $SD_DEV $MOUNT_PATH ; then
     if [ -f $UPDATE_PACKAGE ]; then
       echo "Update package: $UPDATE_PACKAGE"
-      mkdir -p $UPDATE_OTA_DIR_PATH
-      tar -xvf $UPDATE_PACKAGE -C $UPDATE_OTA_DIR_PATH
-      if [ $? -ne 0 ]; then
-        echo "Error: Decompression failed, please check the update package(tar)."
+      if ! unpack_package "$UPDATE_PACKAGE" "$UPDATE_OTA_DIR_PATH" ||
+         ! verify_package "$UPDATE_OTA_DIR_PATH"; then
+        echo "Error: unpack or checksum verification failed; no images written."
+        rm -rf "$UPDATE_OTA_DIR_PATH"
+        sh /usr/bin/RK_OTA_erase_misc.sh && reboot
         exit 1
       fi
 
