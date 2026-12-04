@@ -1,4 +1,5 @@
 #!/bin/bash
+set -e
 
 COMMON_DIR=$(cd "$(dirname "$(realpath "$0")")/.."; pwd)
 SDK_DIR=$(realpath $COMMON_DIR)
@@ -16,12 +17,14 @@ ROOTFS=$ROCKDEV_DIR/rootfs.img
 USERDATA=$ROCKDEV_DIR/userdata.img
 UPDATE=$ROCKDEV_DIR/update.img
 
-if [ ! -n "$1" ];then
-echo "flash all images as default"
-FLASH_TYPE=all
-else
-FLASH_TYPE="$1"
-fi
+FLASH_TYPE="${1:-}"
+case "$FLASH_TYPE" in
+  tb|loader|uboot|boot|oem|userdata|rootfs|update|rd|erase) ;;
+  *)
+    echo "Usage: $0 {tb|loader|uboot|boot|oem|userdata|rootfs|update|rd|erase} [image]" >&2
+    exit 2
+    ;;
+esac
 
 if [ $FLASH_TYPE = tb ]
 then
