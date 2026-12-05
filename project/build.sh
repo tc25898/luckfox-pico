@@ -1089,6 +1089,21 @@ EOF
 	echo "COMMON_DIR=\`dirname \$(realpath \$0)\`" >>$ota_script
 	echo "TOP_DIR=\$(realpath \$COMMON_DIR/../..)" >>$ota_script
 	echo "cd \$TOP_DIR" >>$ota_script
+	# Reject a missing destination before any partition is modified. The
+	# writer may intentionally contain only a subset of the configured images.
+	echo "for image in $ota_partitions" >>$ota_script
+	echo "do" >>$ota_script
+	echo "	if [ -f \$COMMON_DIR/\${image}.img ] || [ -f \$COMMON_DIR/\${image}.img.gz ]; then" >>$ota_script
+	echo "		if [ ! -e /dev/block/by-name/\$image ]; then" >>$ota_script
+	echo "			echo \"Error: missing partition \$image; no images written.\" >&2" >>$ota_script
+	echo "			exit 1" >>$ota_script
+	echo "		fi" >>$ota_script
+	echo "	fi" >>$ota_script
+	echo "done" >>$ota_script
+	echo "if [ ! -e /dev/block/by-name/misc ]; then" >>$ota_script
+	echo "	echo \"Error: missing misc partition; no images written.\" >&2" >>$ota_script
+	echo "	exit 1" >>$ota_script
+	echo "fi" >>$ota_script
 	echo "echo \"Start to write partitions\"" >>$ota_script
 
 	case $RK_BOOT_MEDIUM in
@@ -1097,7 +1112,6 @@ EOF
 		echo "for image in $ota_partitions" >>$ota_script
 		echo "do" >>$ota_script
 		echo "	if [ -f \$COMMON_DIR/\${image}.img.gz ];then" >>$ota_script
-		echo "		[ -e /dev/block/by-name/\$image ] || exit 1" >>$ota_script
 		echo "		echo \"Writing \$image...\"" >>$ota_script
 		echo "		rm -f /tmp/ota-gunzip-failed" >>$ota_script
 		echo "		{ gunzip -c \$COMMON_DIR/\${image}.img.gz || : >/tmp/ota-gunzip-failed; } | dd of=/dev/block/by-name/\$image bs=1M conv=fsync" >>$ota_script
@@ -1106,7 +1120,6 @@ EOF
 		echo "			exit 1" >>$ota_script
 		echo "		fi" >>$ota_script
 		echo "	elif [ -f \$COMMON_DIR/\${image}.img ];then" >>$ota_script
-		echo "		[ -e /dev/block/by-name/\$image ] || exit 1" >>$ota_script
 		echo "		echo \"Writing \$image...\"" >>$ota_script
 		echo "		dd if=\$COMMON_DIR/\${image}.img of=/dev/block/by-name/\$image bs=1M conv=fsync" >>$ota_script
 		echo "		if [ \$? -ne 0 ];then" >>$ota_script
@@ -1126,7 +1139,6 @@ EOF
 		echo "for image in $ota_partitions" >>$ota_script
 		echo "do" >>$ota_script
 		echo "	if [ -f \$COMMON_DIR/\${image}.img ];then" >>$ota_script
-		echo "		[ -e /dev/block/by-name/\$image ] || exit 1" >>$ota_script
 		echo "		echo \"Writing \$image...\"" >>$ota_script
 		echo "		mtd_path=\$(realpath /dev/block/by-name/\${image})" >>$ota_script
 		echo "		flash_eraseall \$mtd_path" >>$ota_script
