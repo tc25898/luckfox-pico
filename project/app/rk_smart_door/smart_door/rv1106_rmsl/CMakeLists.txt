@@ -130,6 +130,7 @@ target_link_libraries(${PROJECT_NAME} libpthread.a librt.a librockit.a librockch
     ${OPENCV_LIBS}
     -lrkaiq
     -lstdc++)
+target_link_libraries(${PROJECT_NAME} libdrm.a)
 
 if (RK_BUILD_APP_TO_OEM_PARTITION STREQUAL y)
 	SET(INSTALL_PATH bin)
