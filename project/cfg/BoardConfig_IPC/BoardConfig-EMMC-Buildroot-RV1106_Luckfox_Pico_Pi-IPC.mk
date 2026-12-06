@@ -95,6 +95,8 @@ export RK_OTA_RESOURCE="boot.img rootfs.img oem.img"
 
 # Uboot defconfig
 export RK_UBOOT_DEFCONFIG=luckfox_rv1106_uboot_defconfig
+# Select the Pico Pi DDR blob with 1T command timing.
+export RK_UBOOT_RKBIN_INI_OVERLAY=RKBOOT/RV1106MINIALL_LUCKFOX_PICO_PI_1T.ini
 
 # Kernel defconfig
 export RK_KERNEL_DEFCONFIG=luckfox_rv1106_linux_defconfig
