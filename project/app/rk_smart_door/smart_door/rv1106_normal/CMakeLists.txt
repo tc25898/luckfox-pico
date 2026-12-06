@@ -74,6 +74,7 @@ ADD_EXECUTABLE(smart_door ${SOURCE})
 
 target_link_libraries(${PROJECT_NAME} libpthread.a librt.a librockit.a librockchip_mpp.a librkaiq.a
     librtsp.a librkaudio_detect.a libaec_bf_process.a libm.a librockiva.a libstdc++.a librknnmrt.a librga.a libsmartIr.a)
+target_link_libraries(${PROJECT_NAME} libdrm.a)
 
 if (RK_BUILD_APP_TO_OEM_PARTITION STREQUAL y)
 	SET(INSTALL_PATH bin)

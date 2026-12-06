@@ -24,6 +24,13 @@ $(error ### $(CURRENT_DIR): PKG_BIN is NULL, Please Check !!!)
 endif
 
 all: $(PKG_TARGET)
+ifeq ($(CONFIG_RK_IVA),y)
+ifeq ($(CONFIG_RK_CHIP),rv1106)
+	cp -f $(CURRENT_DIR)/iva/librockiva/rockiva-rv1106-Linux/lib/librknnmrt.{so,a} $(CURRENT_DIR)/$(PKG_BIN)/lib/
+else ifeq ($(CONFIG_RK_CHIP),rk3588)
+	cp -f $(CURRENT_DIR)/iva/librockiva/rockiva-rk3588-Linux/lib64/librknnrt.so $(CURRENT_DIR)/$(PKG_BIN)/lib/
+endif
+endif
 	$(call MAROC_COPY_PKG_TO_MEDIA_OUTPUT, $(RK_MEDIA_OUTPUT), $(PKG_BIN))
 	@echo "build $(PKG_NAME) done"
 
